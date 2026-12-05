@@ -84,7 +84,7 @@ export const AudioSettingsTab: React.FC<AudioSettingsTabProps> = ({
             )}
             <div>
               <p className="text-sm sm:text-base font-extrabold text-gray-900 dark:text-white">
-                Panduan Suara (TTS)
+                Panduan Suara
               </p>
               <p className="text-xs font-semibold text-gray-600 dark:text-zinc-400">
                 Membacakan arah kamera dan info merchant
@@ -152,7 +152,7 @@ export const AudioSettingsTab: React.FC<AudioSettingsTabProps> = ({
             <Smartphone className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
             <div>
               <p className="text-sm sm:text-base font-extrabold text-gray-900 dark:text-white">
-                Umpan Balik Getar (Haptik)
+                Umpan Balik Getar
               </p>
               <p className="text-xs font-semibold text-gray-600 dark:text-zinc-400">
                 Getaran saat tombol ditekan atau QRIS terbaca
@@ -224,7 +224,7 @@ export const AudioSettingsTab: React.FC<AudioSettingsTabProps> = ({
             htmlFor="speech-pitch-range"
             className="text-sm sm:text-base font-extrabold text-gray-900 dark:text-white"
           >
-            Nada Suara (Pitch)
+            Nada Suara
           </label>
           <span className="text-base font-extrabold tabular-nums text-amber-700 dark:text-amber-400">
             {voiceConfig.pitch.toFixed(1)}

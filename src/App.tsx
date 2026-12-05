@@ -23,7 +23,6 @@ import { ScannerStep } from './components/ScannerStep';
 import { VerifyStep } from './components/VerifyStep';
 import { PaymentStep } from './components/PaymentStep';
 import { AudioSettingsTab } from './components/AudioSettingsTab';
-import { BrandLogo } from './components/BrandLogo';
 
 type ActiveTab = 'scan' | 'verify' | 'pay' | 'audio';
 
@@ -160,9 +159,6 @@ export default function App() {
     setVoiceConfig((prev) => ({ ...prev, ...patch }));
   };
 
-  const currentStepIndex =
-    activeTab === 'scan' ? 1 : activeTab === 'verify' ? 2 : activeTab === 'pay' ? 3 : 0;
-
   return (
     <div className="min-h-dvh bg-[#EEF0F3] dark:bg-black transition-colors duration-150">
       <a
@@ -181,12 +177,9 @@ export default function App() {
       <div className="max-w-[420px] mx-auto min-h-dvh bg-[#F8F9FA] dark:bg-[#050505] text-[#111827] dark:text-white sm:border-x sm:border-gray-200 dark:sm:border-zinc-800 flex flex-col">
         {/* 1. Sticky Top Header */}
         <header className="sticky top-0 z-30 h-12 px-3.5 flex items-center justify-between gap-4 bg-[#F8F9FA]/95 dark:bg-black/95 backdrop-blur-md border-b border-gray-200 dark:border-zinc-800">
-          <div className="flex items-center gap-2 shrink-0">
-            <BrandLogo />
-            <h1 className="text-lg font-extrabold tracking-tight text-[#111827] dark:text-white whitespace-nowrap shrink-0">
-              Qris<span className="text-[#F59E0B] dark:text-[#FACC15]">ma</span>
-            </h1>
-          </div>
+          <h1 className="text-lg font-extrabold tracking-tight text-[#111827] dark:text-white whitespace-nowrap shrink-0">
+            Qris<span className="text-[#F59E0B] dark:text-[#FACC15]">ma</span>
+          </h1>
 
           <button
             type="button"
@@ -233,60 +226,6 @@ export default function App() {
               <span>{darkMode ? 'Mode Terang' : 'Kontras Gelap'}</span>
             </button>
           </div>
-
-          {/* 2. Step Progress Indicator (Segmented Pill Bar) */}
-          {activeTab !== 'audio' && (
-            <div
-              role="tablist"
-              aria-label="Tahapan Pembayaran QRIS"
-              className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-gray-200/80 dark:bg-zinc-900 border border-gray-300 dark:border-zinc-800"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={currentStepIndex === 1}
-                onClick={() => handleSelectTab('scan')}
-                className={`min-h-[40px] px-2 py-1.5 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1 whitespace-nowrap overflow-hidden transition-colors cursor-pointer ${
-                  currentStepIndex === 1
-                    ? 'bg-[#F59E0B] text-[#111827] shadow-sm'
-                    : 'text-gray-700 dark:text-zinc-300 hover:text-gray-950 dark:hover:text-white'
-                }`}
-              >
-                <ScanLine className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span className="truncate">1. Cari QRIS</span>
-              </button>
-
-              <button
-                type="button"
-                role="tab"
-                aria-selected={currentStepIndex === 2}
-                onClick={() => handleSelectTab('verify')}
-                className={`min-h-[40px] px-2 py-1.5 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1 whitespace-nowrap overflow-hidden transition-colors cursor-pointer ${
-                  currentStepIndex === 2
-                    ? 'bg-[#F59E0B] text-[#111827] shadow-sm'
-                    : 'text-gray-700 dark:text-zinc-300 hover:text-gray-950 dark:hover:text-white'
-                }`}
-              >
-                <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span className="truncate">2. Verifikasi</span>
-              </button>
-
-              <button
-                type="button"
-                role="tab"
-                aria-selected={currentStepIndex === 3}
-                onClick={() => handleSelectTab('pay')}
-                className={`min-h-[40px] px-2 py-1.5 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1 whitespace-nowrap overflow-hidden transition-colors cursor-pointer ${
-                  currentStepIndex === 3
-                    ? 'bg-[#F59E0B] text-[#111827] shadow-sm'
-                    : 'text-gray-700 dark:text-zinc-300 hover:text-gray-950 dark:hover:text-white'
-                }`}
-              >
-                <Wallet className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span className="truncate">3. Bayar</span>
-              </button>
-            </div>
-          )}
 
           {/* Konten Langkah Aktif */}
           <AnimatePresence mode="wait">
