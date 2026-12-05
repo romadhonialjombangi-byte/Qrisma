@@ -1,0 +1,6 @@
+{
+  "name": "QrisMa",
+  "description": "NetraQRIS — Aplikasi pendamping pembayaran QRIS ramah tunanetra dengan panduan suara Bahasa Indonesia dan umpan balik getar.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
