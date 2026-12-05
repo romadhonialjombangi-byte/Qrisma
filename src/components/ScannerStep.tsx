@@ -55,6 +55,9 @@ export const ScannerStep: React.FC<ScannerStepProps> = ({
   const timerRef = useRef<number | null>(null);
   const isScanningRef = useRef(false);
   const lastLoadingSoundAtRef = useRef<number>(0);
+  const lastDetectedVisualAtRef = useRef<number>(0);
+  const lastNoImageAnnouncedAtRef = useRef<number>(0);
+  const consecutiveCueFramesRef = useRef<number>(0);
   const lastCueRef = useRef<{ direction: string; at: number }>({ direction: 'none', at: 0 });
 
   const [isCameraActive, setIsCameraActive] = useState(false);
@@ -197,6 +200,7 @@ export const ScannerStep: React.FC<ScannerStepProps> = ({
         if (!isScanningRef.current) return;
 
         if (res && res.data) {
+          lastDetectedVisualAtRef.current = Date.now();
           if (res.corners.length > 0) {
             const guide = getDirectionalGuide(res.corners, res.width, res.height);
             setProximity(guide.alignment);
@@ -213,13 +217,20 @@ export const ScannerStep: React.FC<ScannerStepProps> = ({
             cue.direction === 'up' ||
             cue.direction === 'down'
           ) {
+            consecutiveCueFramesRef.current += 1;
+            if (consecutiveCueFramesRef.current >= 2) {
+              lastDetectedVisualAtRef.current = now;
+            }
             setDirectionCue(cue);
             setProximity('edge');
             setGuideText(cue.statusLabel);
 
             const dirChanged = cue.direction !== lastCueRef.current.direction;
             const elapsed = now - lastCueRef.current.at;
-            if ((dirChanged && elapsed >= 550) || (!dirChanged && elapsed >= 1700 && !isSpeechActive())) {
+            if (
+              consecutiveCueFramesRef.current >= 2 &&
+              ((dirChanged && elapsed >= 550) || (!dirChanged && elapsed >= 1700 && !isSpeechActive()))
+            ) {
               const toneMap: Record<'left' | 'right' | 'up' | 'down', ToneKind> = {
                 left: 'cueLeft',
                 right: 'cueRight',
@@ -233,6 +244,10 @@ export const ScannerStep: React.FC<ScannerStepProps> = ({
               lastCueRef.current = { direction: cue.direction, at: now };
             }
           } else if (cue.direction === 'center') {
+            consecutiveCueFramesRef.current += 1;
+            if (consecutiveCueFramesRef.current >= 2) {
+              lastDetectedVisualAtRef.current = now;
+            }
             setDirectionCue(cue);
             setProximity('centered');
             setGuideText(cue.statusLabel);
@@ -247,11 +262,34 @@ export const ScannerStep: React.FC<ScannerStepProps> = ({
               lastCueRef.current = { direction: 'center', at: now };
             }
           } else {
+            consecutiveCueFramesRef.current = 0;
             setDirectionCue(null);
             setProximity('searching');
-            setGuideText('Memuat pemindai QRIS...');
 
-            if (now - lastLoadingSoundAtRef.current >= 1150) {
+            const idleDuration = now - lastDetectedVisualAtRef.current;
+            const sinceLastReminder = now - lastNoImageAnnouncedAtRef.current;
+            const firstReminderDue = lastNoImageAnnouncedAtRef.current === 0 && idleDuration >= 2500;
+            const repeatReminderDue =
+              lastNoImageAnnouncedAtRef.current > 0 &&
+              idleDuration >= 2500 &&
+              sinceLastReminder >= 7000 &&
+              !isSpeechActive();
+
+            if (firstReminderDue || repeatReminderDue) {
+              const noImageMsg = 'Tidak ada gambar, alihkan kamera ke tempat lain.';
+              setGuideText(noImageMsg);
+              announce(noImageMsg, true);
+              lastNoImageAnnouncedAtRef.current = now;
+            } else if (
+              lastNoImageAnnouncedAtRef.current > 0 &&
+              now - lastNoImageAnnouncedAtRef.current < 4000
+            ) {
+              setGuideText('Tidak ada gambar, alihkan kamera ke tempat lain.');
+            } else {
+              setGuideText('Memuat pemindai QRIS...');
+            }
+
+            if (now - lastLoadingSoundAtRef.current >= 1200) {
               feedback('none', 'loading');
               lastLoadingSoundAtRef.current = now;
             }
@@ -311,7 +349,11 @@ export const ScannerStep: React.FC<ScannerStepProps> = ({
 
       isScanningRef.current = true;
       lastCueRef.current = { direction: 'none', at: 0 };
-      lastLoadingSoundAtRef.current = Date.now();
+      const startedAt = Date.now();
+      lastLoadingSoundAtRef.current = startedAt;
+      lastDetectedVisualAtRef.current = startedAt;
+      lastNoImageAnnouncedAtRef.current = 0;
+      consecutiveCueFramesRef.current = 0;
       setDirectionCue(null);
       setIsCameraActive(true);
       setProximity('searching');
@@ -458,7 +500,7 @@ export const ScannerStep: React.FC<ScannerStepProps> = ({
     switch (proximity) {
       case 'searching':
         return {
-          label: 'Memuat pemindai QRIS...',
+          label: guideText || 'Memuat pemindai QRIS...',
           style:
             'bg-amber-100 text-amber-950 border-amber-400 dark:bg-amber-400/20 dark:text-amber-300 dark:border-amber-400',
           icon: <Loader2 className="w-4 h-4 shrink-0 animate-spin" aria-hidden="true" />,

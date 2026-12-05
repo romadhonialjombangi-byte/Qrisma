@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  AlertCircle,
   ArrowRight,
-  Check,
-  Copy,
+  CheckCircle2,
   Download,
   ExternalLink,
   QrCode,
@@ -11,7 +11,7 @@ import {
   ShieldCheck,
   Wallet,
 } from 'lucide-react';
-import { formatRupiah, QrisData } from '../utils/qrisParser';
+import { QrisData } from '../utils/qrisParser';
 import { GeneratedQrisImage, generateQrisCardImage } from '../utils/qrisImage';
 import { HapticPattern, ToneKind } from '../utils/speechAndHaptics';
 
@@ -22,13 +22,57 @@ interface PaymentStepProps {
   feedback: (haptic: HapticPattern, tone: ToneKind) => void;
 }
 
-const WALLET_APPS = [
-  { id: 'gopay', name: 'GoPay', hint: 'Menu Bayar / Galeri QRIS', scheme: 'gojek://' },
-  { id: 'ovo', name: 'OVO', hint: 'Menu Scan / Galeri QRIS', scheme: 'ovo://' },
-  { id: 'dana', name: 'DANA', hint: 'Menu Pindai / Galeri', scheme: 'dana://' },
-  { id: 'shopeepay', name: 'ShopeePay', hint: 'Menu Bayar / Galeri', scheme: 'shopeeid://' },
-  { id: 'linkaja', name: 'LinkAja', hint: 'Menu Bayar QRIS', scheme: 'linkaja://' },
-  { id: 'mbanking', name: 'm-Banking', hint: 'BCA / BRI / Mandiri / BNI', scheme: '' },
+interface WalletApp {
+  id: string;
+  name: string;
+  hint: string;
+  scheme: string;
+  supported: boolean;
+}
+
+const WALLET_APPS: WalletApp[] = [
+  {
+    id: 'dana',
+    name: 'DANA',
+    hint: 'Terhubung · Langsung Bayar',
+    scheme: 'dana://',
+    supported: true,
+  },
+  {
+    id: 'shopeepay',
+    name: 'ShopeePay',
+    hint: 'Terhubung · Langsung Bayar',
+    scheme: 'shopeeid://',
+    supported: true,
+  },
+  {
+    id: 'mbanking',
+    name: 'm-Banking',
+    hint: 'Belum ada kerja sama',
+    scheme: '',
+    supported: false,
+  },
+  {
+    id: 'linkaja',
+    name: 'LinkAja',
+    hint: 'Belum ada kerja sama',
+    scheme: '',
+    supported: false,
+  },
+  {
+    id: 'ovo',
+    name: 'OVO',
+    hint: 'Belum ada kerja sama',
+    scheme: '',
+    supported: false,
+  },
+  {
+    id: 'gopay',
+    name: 'GoPay',
+    hint: 'Belum ada kerja sama',
+    scheme: '',
+    supported: false,
+  },
 ];
 
 export const PaymentStep: React.FC<PaymentStepProps> = ({
@@ -37,30 +81,23 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
   announce,
   feedback,
 }) => {
-  const [customNominal, setCustomNominal] = useState('');
-  const [copiedType, setCopiedType] = useState<'summary' | 'raw' | null>(null);
-  const [launchNotice, setLaunchNotice] = useState<string | null>(null);
-  const [showWalletPanel, setShowWalletPanel] = useState(false);
+  const [notice, setNotice] = useState<{
+    kind: 'info' | 'unavailable';
+    text: string;
+  } | null>(null);
   const [qrisImage, setQrisImage] = useState<GeneratedQrisImage | null>(null);
   const [isGeneratingImage, setIsGeneratingImage] = useState(false);
-
-  const parsedCustomNominal =
-    qrisData && !qrisData.dinamis && customNominal.trim()
-      ? Number(customNominal.replace(/\D/g, ''))
-      : null;
+  const walletSectionRef = useRef<HTMLDivElement | null>(null);
 
   const effectiveNominalText = qrisData
-    ? qrisData.nominalFormatted
-      ? qrisData.nominalFormatted
-      : parsedCustomNominal && parsedCustomNominal > 0
-        ? `${formatRupiah(parsedCustomNominal)}`
-        : 'Diisi manual di aplikasi bayar'
+    ? qrisData.nominalFormatted ?? 'Diisi manual di aplikasi bayar'
     : '';
 
   useEffect(() => {
     let cancelled = false;
     if (!qrisData) {
       setQrisImage(null);
+      setNotice(null);
       return;
     }
 
@@ -122,52 +159,28 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
     );
   }
 
-  const summaryText = [
-    `Pembayaran QRIS - ${qrisData.merchant}`,
-    `Kota: ${qrisData.kota}`,
-    `Nominal: ${effectiveNominalText}`,
-    `Kode QRIS: ${qrisData.raw}`,
-  ].join('\n');
-
-  const copyToClipboard = async (
-    text: string,
-    type: 'summary' | 'raw',
-    spokenMessage: string
-  ) => {
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(text);
-        setCopiedType(type);
-        feedback('success', 'success');
-        if (spokenMessage) announce(spokenMessage, true);
-        window.setTimeout(() => setCopiedType(null), 2200);
-      }
-    } catch {
-      feedback('error', 'error');
-      announce(
-        'Gagal menyalin otomatis. Anda tetap dapat mengunduh atau membagikan gambar QRIS.',
-        true
-      );
-    }
+  const triggerDownload = (img: GeneratedQrisImage) => {
+    const link = document.createElement('a');
+    link.href = img.dataUrl;
+    link.download = img.filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
   const handleDownloadImage = async () => {
     feedback('tap', 'tap');
     try {
       const img = qrisImage ?? (await generateQrisCardImage(qrisData, effectiveNominalText));
-      const link = document.createElement('a');
-      link.href = img.dataUrl;
-      link.download = img.filename;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      triggerDownload(img);
 
       feedback('success', 'success');
-      setLaunchNotice(
-        `Gambar QRIS (${img.filename}) berhasil diunduh. Buka aplikasi pembayaran lalu pilih unggah gambar dari galeri.`
-      );
+      setNotice({
+        kind: 'info',
+        text: `Gambar QRIS (${img.filename}) berhasil diunduh. Anda bisa membukanya lewat galeri aplikasi pembayaran.`,
+      });
       announce(
-        'Gambar QRIS tersimpan. Buka aplikasi bayar, lalu pilih unggah dari galeri.',
+        'Gambar QRIS tersimpan. Buka aplikasi bayar, lalu pilih gambar dari galeri.',
         true
       );
     } catch {
@@ -193,25 +206,26 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
           text: `Pembayaran QRIS ${qrisData.merchant} (${effectiveNominalText})`,
         });
         feedback('success', 'success');
-        announce('Pilih aplikasi pembayaran untuk mengirim gambar QRIS.', true);
+        announce('Pilih DANA atau ShopeePay untuk mengirim gambar QRIS.', true);
         return;
       }
 
       if (typeof navigator.share === 'function') {
         await navigator.share({
           title: `QRIS ${qrisData.merchant}`,
-          text: summaryText,
+          text: `Pembayaran QRIS ${qrisData.merchant} - ${effectiveNominalText}`,
         });
         feedback('success', 'success');
-        announce('Ringkasan QRIS dibagikan.', true);
+        announce('Menu berbagi dibuka.', true);
         return;
       }
 
-      // Fallback untuk browser desktop yang tidak mendukung Web Share API
-      await handleDownloadImage();
-      setLaunchNotice(
-        'Browser ini tidak mendukung berbagi langsung. Gambar QRIS sudah diunduh agar dapat Anda kirim atau unggah ke aplikasi pembayaran.'
-      );
+      triggerDownload(img);
+      setNotice({
+        kind: 'info',
+        text: 'Perangkat ini mengunduh gambar QRIS secara otomatis karena browser desktop tidak mendukung berbagi langsung.',
+      });
+      announce('Gambar QRIS diunduh untuk dikirim ke aplikasi pembayaran.', true);
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError') {
         return;
@@ -221,33 +235,84 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
     }
   };
 
-  const handleContinuePayment = async () => {
+  const handleContinuePayment = () => {
     feedback('success', 'success');
-    setShowWalletPanel(true);
-    await copyToClipboard(summaryText, 'summary', '');
-    setLaunchNotice(
-      `Siap membayar ke ${qrisData.merchant}. Pilih aplikasi pembayaran di bawah, atau gunakan Bagikan/Download Gambar QRIS untuk langsung dipindai dari galeri.`
-    );
+    walletSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    setNotice({
+      kind: 'info',
+      text: `Siap membayar ke ${qrisData.merchant}. Pilih DANA atau ShopeePay di bawah untuk menuju pembayaran langsung, atau gunakan Bagikan Gambar.`,
+    });
     announce(
-      `Bayar ke ${qrisData.merchant}, ${effectiveNominalText}. Pilih dompet digital atau Bagikan Gambar.`,
+      `Siap bayar ke ${qrisData.merchant}. Pilih DANA atau ShopeePay di bawah untuk langsung membayar.`,
       true
     );
   };
 
-  const handleWalletSelect = async (app: (typeof WALLET_APPS)[number]) => {
-    await copyToClipboard(
-      summaryText,
-      'summary',
-      `Detail disalin. Buka ${app.name}, pilih ${app.hint}.`
-    );
-    setLaunchNotice(
-      `Detail QRIS ${qrisData.merchant} disalin. Buka ${app.name} lalu pilih ${app.hint} untuk membayar.`
-    );
+  const handleWalletSelect = async (app: WalletApp) => {
+    if (!app.supported) {
+      feedback('error', 'error');
+      const unavailableMsg = `Maaf, kami belum bisa menghubungkan pembayaran langsung ke ${app.name} karena belum ada kerja sama resmi. Silakan gunakan tombol Bagikan Gambar atau Download Gambar.`;
+      setNotice({
+        kind: 'unavailable',
+        text: unavailableMsg,
+      });
+      announce(
+        `Maaf, pembayaran langsung ke ${app.name} belum bisa karena belum ada kerja sama. Gunakan Bagikan Gambar atau Download Gambar.`,
+        true
+      );
+      return;
+    }
 
-    if (app.scheme) {
-      const a = document.createElement('a');
-      a.href = app.scheme;
-      a.click();
+    // Aplikasi yang sudah terhubung langsung (DANA & ShopeePay)
+    feedback('success', 'success');
+    try {
+      const img = qrisImage ?? (await generateQrisCardImage(qrisData, effectiveNominalText));
+      const file = new File([img.blob], img.filename, { type: 'image/png' });
+
+      if (
+        typeof navigator.share === 'function' &&
+        typeof navigator.canShare === 'function' &&
+        navigator.canShare({ files: [file] })
+      ) {
+        setNotice({
+          kind: 'info',
+          text: `Mengarahkan gambar QRIS langsung ke ${app.name}. Pilih ikon ${app.name} pada menu sistem untuk langsung bayar.`,
+        });
+        announce(`Pilih ${app.name} pada menu kirim untuk langsung membayar.`, true);
+        await navigator.share({
+          files: [file],
+          title: `Bayar QRIS ${qrisData.merchant} via ${app.name}`,
+          text: `Pembayaran QRIS ${qrisData.merchant} (${effectiveNominalText})`,
+        });
+        return;
+      }
+
+      triggerDownload(img);
+      setNotice({
+        kind: 'info',
+        text: `Menuju pembayaran di aplikasi ${app.name}. Gambar QRIS juga telah disimpan jika aplikasi meminta pilih dari galeri.`,
+      });
+      announce(`Membuka aplikasi ${app.name} untuk pembayaran.`, true);
+
+      if (app.scheme) {
+        const a = document.createElement('a');
+        a.href = app.scheme;
+        a.click();
+      }
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        return;
+      }
+      feedback('error', 'error');
+      setNotice({
+        kind: 'info',
+        text: `Menuju pembayaran ${app.name}. Jika belum terbuka otomatis, gunakan tombol Bagikan Gambar atau Download Gambar.`,
+      });
+      if (app.scheme) {
+        const a = document.createElement('a');
+        a.href = app.scheme;
+        a.click();
+      }
     }
   };
 
@@ -306,26 +371,6 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
             </p>
           </div>
         </div>
-
-        {!qrisData.dinamis && (
-          <div className="pt-1 space-y-1">
-            <label
-              htmlFor="nominal-statis-input"
-              className="block text-xs font-bold text-gray-800 dark:text-zinc-200"
-            >
-              Catat Nominal Rencana Bayar (Opsional)
-            </label>
-            <input
-              id="nominal-statis-input"
-              type="text"
-              inputMode="numeric"
-              value={customNominal}
-              onChange={(e) => setCustomNominal(e.target.value.replace(/\D/g, ''))}
-              placeholder="Contoh: 15000"
-              className="w-full min-h-[44px] px-3 py-2 rounded-xl border-2 border-gray-300 dark:border-zinc-700 bg-gray-50 dark:bg-black text-gray-900 dark:text-white text-base font-bold tabular-nums"
-            />
-          </div>
-        )}
       </div>
 
       {/* Tombol Utama: Lanjutkan Pembayaran */}
@@ -359,68 +404,44 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
         </button>
       </div>
 
-      {/* Salin Ringkasan & Kode Mentah */}
-      <div className="grid grid-cols-2 gap-2.5">
-        <button
-          type="button"
-          onClick={() =>
-            copyToClipboard(
-              summaryText,
-              'summary',
-              'Ringkasan pembayaran berhasil disalin.'
-            )
-          }
-          className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-gray-900 dark:text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-900"
-        >
-          {copiedType === 'summary' ? (
-            <Check className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-          ) : (
-            <Copy className="w-4 h-4 shrink-0" aria-hidden="true" />
-          )}
-          <span>{copiedType === 'summary' ? 'Ringkasan Disalin' : 'Salin Ringkasan'}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() =>
-            copyToClipboard(qrisData.raw, 'raw', 'Kode teks QRIS mentah disalin.')
-          }
-          className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-gray-900 dark:text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-900"
-        >
-          {copiedType === 'raw' ? (
-            <Check className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-          ) : (
-            <Copy className="w-4 h-4 shrink-0" aria-hidden="true" />
-          )}
-          <span>{copiedType === 'raw' ? 'Kode Disalin' : 'Salin Kode QRIS'}</span>
-        </button>
-      </div>
-
-      {launchNotice && (
+      {notice && (
         <div
           role="status"
           aria-live="polite"
-          className="rounded-xl border-2 border-amber-500 bg-amber-50 dark:bg-amber-400/20 p-3 text-xs font-bold text-gray-900 dark:text-amber-100 leading-snug"
+          className={`rounded-xl border-2 p-3 flex items-start gap-2.5 text-xs font-bold leading-snug ${
+            notice.kind === 'unavailable'
+              ? 'border-red-500 bg-red-50 dark:bg-red-950/60 text-red-950 dark:text-red-100'
+              : 'border-amber-500 bg-amber-50 dark:bg-amber-400/20 text-gray-900 dark:text-amber-100'
+          }`}
         >
-          {launchNotice}
+          {notice.kind === 'unavailable' ? (
+            <AlertCircle
+              className="w-4 h-4 shrink-0 mt-0.5 text-red-600 dark:text-red-400"
+              aria-hidden="true"
+            />
+          ) : (
+            <CheckCircle2
+              className="w-4 h-4 shrink-0 mt-0.5 text-amber-700 dark:text-amber-300"
+              aria-hidden="true"
+            />
+          )}
+          <span>{notice.text}</span>
         </div>
       )}
 
       {/* Panel Pilihan Aplikasi Pembayaran */}
-      <div className="space-y-2 pt-0.5">
-        <div className="flex items-center justify-between">
+      <div
+        id="aplikasi-pembayaran"
+        ref={walletSectionRef}
+        className="space-y-2 pt-0.5"
+      >
+        <div className="flex items-center justify-between gap-2">
           <h3 className="text-sm font-extrabold text-gray-900 dark:text-white">
             Buka Aplikasi Pembayaran
           </h3>
-          {!showWalletPanel && (
-            <button
-              type="button"
-              onClick={() => setShowWalletPanel(true)}
-              className="text-xs font-bold text-amber-700 dark:text-amber-400 underline cursor-pointer min-h-[36px] px-1"
-            >
-              Lihat Daftar
-            </button>
-          )}
+          <span className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
+            DANA &amp; ShopeePay aktif
+          </span>
         </div>
 
         <div className="grid grid-cols-2 gap-2">
@@ -429,16 +450,33 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
               key={app.id}
               type="button"
               onClick={() => handleWalletSelect(app)}
-              className="min-h-[54px] p-2.5 rounded-xl border-2 border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-left flex flex-col justify-between gap-0.5 hover:border-amber-500 dark:hover:border-amber-400 active:scale-[0.99] transition-transform cursor-pointer"
+              className={`min-h-[54px] p-2.5 rounded-xl border-2 text-left flex flex-col justify-between gap-0.5 active:scale-[0.99] transition-transform cursor-pointer ${
+                app.supported
+                  ? 'border-amber-500 dark:border-amber-400 bg-amber-50/60 dark:bg-amber-400/10 hover:bg-amber-50 dark:hover:bg-amber-400/20'
+                  : 'border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 hover:border-gray-400 dark:hover:border-zinc-600'
+              }`}
             >
               <span className="flex items-center justify-between gap-1.5 font-extrabold text-xs sm:text-sm text-gray-900 dark:text-white">
                 <span>{app.name}</span>
-                <ExternalLink
-                  className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0"
-                  aria-hidden="true"
-                />
+                {app.supported ? (
+                  <ExternalLink
+                    className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400 shrink-0"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <AlertCircle
+                    className="w-3.5 h-3.5 text-gray-400 dark:text-zinc-500 shrink-0"
+                    aria-hidden="true"
+                  />
+                )}
               </span>
-              <span className="text-[11px] font-semibold text-gray-600 dark:text-zinc-400 truncate">
+              <span
+                className={`text-[11px] font-semibold truncate ${
+                  app.supported
+                    ? 'text-amber-800 dark:text-amber-300'
+                    : 'text-gray-500 dark:text-zinc-400'
+                }`}
+              >
                 {app.hint}
               </span>
             </button>

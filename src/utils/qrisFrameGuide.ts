@@ -44,9 +44,9 @@ export function analyzeQrisFrame(imageData: ImageData): FrameProximityCue {
       const hDiff = Math.abs(lum - lumR);
       const vDiff = Math.abs(lum - lumD);
 
-      // Cari tepi kontras tinggi antara bidang terang (>130) dan gelap (<110) khas modul QR
-      const hStrong = hDiff > 55 && Math.max(lum, lumR) > 130 && Math.min(lum, lumR) < 110;
-      const vStrong = vDiff > 55 && Math.max(lum, lumD) > 130 && Math.min(lum, lumD) < 110;
+      // Cari tepi kontras tinggi antara bidang terang (>135) dan gelap (<100) khas modul QR
+      const hStrong = hDiff > 65 && Math.max(lum, lumR) > 135 && Math.min(lum, lumR) < 100;
+      const vStrong = vDiff > 65 && Math.max(lum, lumD) > 135 && Math.min(lum, lumD) < 100;
 
       if (hStrong || vStrong) {
         edgeCount++;
@@ -65,7 +65,7 @@ export function analyzeQrisFrame(imageData: ImageData): FrameProximityCue {
   }
 
   const edgeRatio = edgeCount / totalSamples;
-  if (edgeRatio < 0.018 || edgeCount < 20) {
+  if (edgeRatio < 0.026 || edgeCount < 35) {
     return {
       direction: 'none',
       statusLabel: 'Memuat pemindai QRIS...',

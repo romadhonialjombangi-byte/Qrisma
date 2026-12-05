@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -23,6 +23,17 @@ interface VerifyStepProps {
   feedback: (haptic: HapticPattern, tone: ToneKind) => void;
 }
 
+function buildVerifySpeech(data: QrisData): string {
+  const nominalSpeech = data.nominalFormatted
+    ? `Nominal ${data.nominalFormatted}.`
+    : 'Nominal diisi manual.';
+  const crcSpeech =
+    data.crcOk === false
+      ? 'Kode tidak cocok, sebaiknya pindai ulang.'
+      : 'Kode valid. Tekan Konfirmasi Lanjut Bayar.';
+  return `${data.merchant}, ${data.kota}. ${nominalSpeech} ${crcSpeech}`;
+}
+
 export const VerifyStep: React.FC<VerifyStepProps> = ({
   qrisData,
   onBackToScanner,
@@ -31,20 +42,25 @@ export const VerifyStep: React.FC<VerifyStepProps> = ({
   announce,
   feedback,
 }) => {
+  const announceRef = useRef(announce);
+  announceRef.current = announce;
+
+  useEffect(() => {
+    if (!qrisData) return;
+    const message = buildVerifySpeech(qrisData);
+    const timer = window.setTimeout(() => {
+      announceRef.current(message, true);
+    }, 360);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [qrisData]);
+
   const handleReadAloud = () => {
     if (!qrisData) return;
     feedback('tap', 'tap');
-    const nominalSpeech = qrisData.nominalFormatted
-      ? `Nominal ${qrisData.nominalFormatted}.`
-      : 'Nominal diisi manual.';
-    const crcSpeech =
-      qrisData.crcOk === false
-        ? 'Kode tidak cocok, sebaiknya pindai ulang.'
-        : 'Kode valid. Tekan Konfirmasi Lanjut Bayar.';
-    announce(
-      `${qrisData.merchant}, ${qrisData.kota}. ${nominalSpeech} ${crcSpeech}`,
-      true
-    );
+    announce(buildVerifySpeech(qrisData), true);
   };
 
   if (!qrisData) {

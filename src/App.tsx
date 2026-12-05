@@ -23,6 +23,7 @@ import { ScannerStep } from './components/ScannerStep';
 import { VerifyStep } from './components/VerifyStep';
 import { PaymentStep } from './components/PaymentStep';
 import { AudioSettingsTab } from './components/AudioSettingsTab';
+import { BrandLogo } from './components/BrandLogo';
 
 type ActiveTab = 'scan' | 'verify' | 'pay' | 'audio';
 
@@ -104,15 +105,7 @@ export default function App() {
         announce('Langkah 1, pindai QRIS.', true);
         break;
       case 'verify':
-        if (qrisData) {
-          const nom = qrisData.nominalFormatted
-            ? `Nominal ${qrisData.nominalFormatted}.`
-            : 'Nominal diisi manual.';
-          announce(
-            `Langkah 2, verifikasi ${qrisData.merchant}, ${qrisData.kota}. ${nom}`,
-            true
-          );
-        } else {
+        if (!qrisData) {
           announce(
             'Langkah 2. Belum ada QRIS, silakan pindai dulu.',
             true
@@ -122,7 +115,7 @@ export default function App() {
       case 'pay':
         if (qrisData) {
           announce(
-            `Langkah 3, bayar ke ${qrisData.merchant}. Tekan Bagikan atau Download Gambar.`,
+            `Langkah 3, bayar ke ${qrisData.merchant}. Pilih DANA, ShopeePay, atau Bagikan Gambar.`,
             true
           );
         } else {
@@ -150,7 +143,7 @@ export default function App() {
     setActiveTab('pay');
     if (qrisData) {
       announce(
-        `Bayar ke ${qrisData.merchant}. Tekan Bagikan Gambar atau Download Gambar.`,
+        `Bayar ke ${qrisData.merchant}. Pilih DANA, ShopeePay, atau Bagikan Gambar.`,
         true
       );
     }
@@ -188,9 +181,12 @@ export default function App() {
       <div className="max-w-[420px] mx-auto min-h-dvh bg-[#F8F9FA] dark:bg-[#050505] text-[#111827] dark:text-white sm:border-x sm:border-gray-200 dark:sm:border-zinc-800 flex flex-col">
         {/* 1. Sticky Top Header */}
         <header className="sticky top-0 z-30 h-12 px-3.5 flex items-center justify-between gap-4 bg-[#F8F9FA]/95 dark:bg-black/95 backdrop-blur-md border-b border-gray-200 dark:border-zinc-800">
-          <h1 className="text-lg font-extrabold tracking-tight text-[#111827] dark:text-white whitespace-nowrap shrink-0">
-            Qrisma
-          </h1>
+          <div className="flex items-center gap-2 shrink-0">
+            <BrandLogo />
+            <h1 className="text-lg font-extrabold tracking-tight text-[#111827] dark:text-white whitespace-nowrap shrink-0">
+              Qris<span className="text-[#F59E0B] dark:text-[#FACC15]">ma</span>
+            </h1>
+          </div>
 
           <button
             type="button"
